@@ -68,7 +68,26 @@ header.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:spac
 .st.sprout{background:var(--leaf-2)}.st.sprout b{color:var(--leaf)}
 .tile.hot b{animation:pop .5s ease}
 .vase{flex:none;display:flex;align-items:flex-end;justify-content:center;width:132px;height:44px;padding:0 10px 5px;border-radius:999px 999px 18px 18px;background:var(--surface);box-shadow:inset 0 -6px 0 var(--petal),0 2px 0 var(--line);overflow:hidden}
-@media (max-width:560px){.vase{width:112px}}
+@media (max-width:560px){
+  .bbar{flex-wrap:nowrap;gap:6px;padding:6px;border-radius:20px}
+  .tile{padding:6px 8px;gap:6px;border-radius:14px}
+  .tile.bq{flex:1.7 1 0}.tile.st{flex:1 1 0}
+  .vase{width:66px;height:36px;padding:0 4px 4px}
+  .tile .ico{display:none}.tile small .lg{display:none}
+  .tile small{font-size:.66rem}.tile b{font-size:1.2rem}.tile em{font-size:.68rem}
+}
+.dock{position:fixed;left:0;right:0;bottom:0;z-index:40;display:flex;gap:10px;align-items:center;padding:10px 16px calc(10px + env(safe-area-inset-bottom,0px));background:color-mix(in srgb,var(--surface) 94%,transparent);-webkit-backdrop-filter:blur(10px);backdrop-filter:blur(10px);border-top:1.5px solid var(--line);box-shadow:0 -10px 24px -16px rgba(232,120,154,.6);transform:translateY(115%);transition:transform .3s cubic-bezier(.3,1.2,.5,1)}
+.dock.show{transform:none}
+.dock .dv{flex:1;min-width:0;font-family:var(--f-display);font-size:.95rem;line-height:1.3}
+.dock .dv small{display:block;font-family:var(--f-body);font-size:.72rem;color:var(--muted)}
+.dock .dv.ok{color:var(--good)}.dock .dv.no{color:var(--bad)}
+.dock .nextbtn{flex:none}
+.peek{position:fixed;left:50%;top:calc(10px + env(safe-area-inset-top,0px));z-index:45;display:flex;align-items:center;gap:6px;padding:6px 14px 6px 10px;border-radius:999px;background:linear-gradient(135deg,var(--surface-2),#ffe3ec);border:1.5px solid var(--line);box-shadow:var(--shadow);transform:translate(-50%,-160%);transition:transform .35s cubic-bezier(.3,1.4,.5,1);pointer-events:none}
+.peek.show{transform:translate(-50%,0)}
+.peek .pv{font-size:18px;line-height:1;letter-spacing:-5px;padding-right:5px}
+.peek b{font-family:var(--f-mono);font-weight:800;color:var(--accent);font-size:1.15rem}
+.peek em{font-style:normal;font-size:.75rem;color:var(--muted)}
+.peek.got b{display:inline-block;animation:pop .5s ease}
 .fl{font-size:21px;margin-left:-8px;line-height:1;transform-origin:50% 100%;display:inline-block}
 .fl:first-child{margin-left:0}
 .fl.new{animation:bloom .7s cubic-bezier(.34,1.56,.64,1)}
@@ -320,6 +339,8 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:50;width:100%;heigh
 
 <canvas id="fx" aria-hidden="true"></canvas>
 <div class="toast" id="toast" role="status"></div>
+<div class="peek" id="peek" aria-hidden="true"><span class="pv" id="peekV"></span><small style="font-size:.72rem;color:var(--muted)">💐</small><b id="peekN">0</b><em>송이</em></div>
+<div class="dock" id="dock"><span class="dv" id="dockV"></span><button class="primary nextbtn" id="dockNext" tabindex="-1">다음 문제<span class="arw">→</span></button></div>
 <div class="modal" id="quitModal" hidden role="dialog" aria-modal="true" aria-labelledby="qmT">
   <div class="mbox">
     <div class="mic" aria-hidden="true">🥀</div>
@@ -376,7 +397,7 @@ canvas#fx{position:fixed;inset:0;pointer-events:none;z-index:50;width:100%;heigh
     <div class="bbar" id="bar">
       <div class="tile bq">
         <div class="vase" id="bouquet" aria-hidden="true"></div>
-        <div class="tx"><small>현재 모은 꽃다발 💐</small><span class="cnt" aria-live="polite"><b id="sScore">0</b><em>송이</em></span></div>
+        <div class="tx"><small><span class="lg">현재 모은 </span>꽃다발 💐</small><span class="cnt" aria-live="polite"><b id="sScore">0</b><em>송이</em></span></div>
       </div>
       <div class="tile st fire" id="streakPill">
         <span class="ico" aria-hidden="true">🔥</span>
@@ -1095,9 +1116,13 @@ function renderBouquet(pop) {
     : `<span class="fl">🌱</span>`;
 }
 function collectFlower(fromRect, f) {
-  const tgt = $("#bouquet").getBoundingClientRect();
+  const vr = $("#bouquet").getBoundingClientRect();
+  const off = vr.bottom < 4 || vr.top > innerHeight - 4;
+  if (off) showPeek(state.score - 1, state.recent.slice(0, -1));
+  const tgt = off ? $("#peek").getBoundingClientRect() : vr;
   const land = () => {
     shownFlowers = state.score; renderBouquet(true);
+    if (off) { showPeek(state.score, state.recent); const p = $("#peek"); void p.offsetWidth; p.classList.add("got"); hidePeekSoon(); }
     const bar = $("#bar"); bar.classList.remove("got"); void bar.offsetWidth; bar.classList.add("got");
     const plus = document.createElement("span"); plus.className = "plus"; plus.textContent = `+1 ${f}`;
     $("#bar .cnt").appendChild(plus); setTimeout(() => plus.remove(), 1000);
@@ -1109,8 +1134,8 @@ function collectFlower(fromRect, f) {
   if (matchMedia("(prefers-reduced-motion: reduce)").matches || !Element.prototype.animate) return land();
   const el = document.createElement("span"); el.className = "flyer"; el.textContent = f; document.body.appendChild(el);
   const x0 = fromRect.left + fromRect.width / 2, y0 = fromRect.top + fromRect.height / 2;
-  const off = tgt.bottom < 0 || tgt.top > innerHeight;
-  const x1 = off ? innerWidth / 2 : tgt.left + tgt.width / 2, y1 = off ? -40 : tgt.top + tgt.height / 2;
+  const peekTop = off ? 10 + 20 : 0;
+  const x1 = off ? innerWidth / 2 : tgt.left + tgt.width / 2, y1 = off ? peekTop : tgt.top + tgt.height / 2;
   const mx = (x0 + x1) / 2 + (x1 > x0 ? -40 : 40), my = Math.min(y0, y1) - 110;
   const T = (x, y, s, r) => `translate(${x}px,${y}px) translate(-50%,-50%) scale(${s}) rotate(${r}deg)`;
   el.animate([
@@ -1121,6 +1146,26 @@ function collectFlower(fromRect, f) {
   ], { duration: 950, easing: "cubic-bezier(.45,0,.3,1)" }).onfinish = () => { el.remove(); land(); };
 }
 
+/* ---------- bottom next dock (no auto-scroll) ---------- */
+let dockIO = null;
+function hideDock() { $("#dock").classList.remove("show"); if (dockIO) { dockIO.disconnect(); dockIO = null; } }
+function armDock(ok, last) {
+  hideDock();
+  const v = $("#dockV"); v.className = "dv " + (ok ? "ok" : "no");
+  v.innerHTML = ok ? `🌷 정답!<small>꽃 한 송이를 담았어요</small>` : `🥀 아쉬워요<small>정답은 초록색 보기예요</small>`;
+  $("#dockNext").innerHTML = last ? `💐 결과 보기<span class="arw">→</span>` : `다음 문제<span class="arw">→</span>`;
+  $("#dockNext").classList.toggle("fin", last);
+  if (!("IntersectionObserver" in window)) return $("#dock").classList.add("show");
+  dockIO = new IntersectionObserver(([en]) => $("#dock").classList.toggle("show", !en.isIntersecting), { threshold: .5 });
+  dockIO.observe($("#next"));
+}
+$("#dockNext").addEventListener("click", () => { const s = state.session; if (s && s.answered) next(); });
+let peekT;
+function showPeek(n, recent) {
+  $("#peekN").textContent = n; $("#peekV").textContent = recent.slice(-5).join("");
+  const p = $("#peek"); p.classList.remove("got"); p.classList.add("show"); clearTimeout(peekT);
+}
+function hidePeekSoon() { clearTimeout(peekT); peekT = setTimeout(() => $("#peek").classList.remove("show"), 1500); }
 let toastT; function toast(m) { const t = $("#toast"); t.textContent = m; t.classList.add("show"); clearTimeout(toastT); toastT = setTimeout(() => t.classList.remove("show"), 1800); }
 
 /* ---------- pool ---------- */
@@ -1155,8 +1200,9 @@ function renderQ() {
     </article>`;
   setProgress(s.i, s.deck.length);
   document.querySelectorAll(".opt").forEach(b => b.addEventListener("click", () => answer(b)));
-  const st = $("#stage").getBoundingClientRect().top;
-  if (st < 0 || st > innerHeight * 0.5) scrollBy({ top: st - 12, behavior: smooth() });
+  hideDock();
+  const anchor = innerWidth <= 860 ? $("#bar") : $("#stage"), st = anchor.getBoundingClientRect().top;
+  if (st < 0 || st > innerHeight * 0.5) scrollBy({ top: st - 8, behavior: smooth() });
 }
 function answer(btn) {
   const s = state.session; if (s.answered) return; s.answered = true;
@@ -1191,8 +1237,7 @@ function answer(btn) {
   setProgress(s.i + 1, s.deck.length);
   $("#next").addEventListener("click", next);
   $("#next").focus({ preventScroll: true });
-  const nr = $("#next").getBoundingClientRect();
-  if (nr.bottom > innerHeight - 8) scrollBy({ top: nr.bottom - innerHeight + 24, behavior: smooth() });
+  armDock(ok, last);
 }
 function next() {
   const s = state.session; if (!s.answered) return; s.i++;
@@ -1215,6 +1260,7 @@ function saveChallenge(s, i) {
 }
 function unitScope(units) { return units.length ? units.map(u => String(u).padStart(2, "0")).join(", ") + "단원" : "17개 단원 전체"; }
 function renderChallengeIntro() {
+  hideDock();
   const p = pool().filter(c => c.type !== "question");
   const scope = [...state.units].sort((a, b) => a - b), key = scopeKey(scope);
   const run0 = store.get(RUN, null), saved = run0 && run0.key === key ? run0 : null, best = store.get("phq-best-" + key, null);
@@ -1249,6 +1295,7 @@ function renderChallengeIntro() {
 }
 
 function renderResult() {
+  hideDock();
   const s = state.session, n = s.deck.length, pct = Math.round(s.right / n * 100), C = 2 * Math.PI * 64;
   const byUnit = {}; s.log.forEach(({ card, ok }) => { const k = card.unit; (byUnit[k] ??= { t: card.unitTitle, r: 0, n: 0 }); byUnit[k].n++; if (ok) byUnit[k].r++; });
   const wrongs = s.log.filter(l => !l.ok);
@@ -1368,6 +1415,7 @@ function renderEmpty() {
   $("#stage").innerHTML = `<article class="card enter"><div class="empty">${state.mode === "wrong" ? "오답노트가 비어 있습니다. 객관식이나 암기카드에서 틀린 카드가 여기에 모입니다." : "선택한 단원에 카드가 없습니다. 단원을 다시 골라 주세요."}</div></article>`;
 }
 function start() {
+  hideDock();
   if (state.mode === "quiz") renderChallengeIntro();
   else if (state.mode === "flash") startFlash();
   else if (state.mode === "wrong") { const p = pool(); if (!p.length) return renderEmpty(); startQuiz(); }
