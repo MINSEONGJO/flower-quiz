@@ -1,7 +1,7 @@
 // 개념 꽃집 오프라인 지원
 // - 페이지: 인터넷 되면 최신 버전, 안 되면 저장해 둔 버전
 // - 폰트·아이콘: 한 번 받으면 저장해 두고 재사용
-const VERSION = "flower-v1";
+const VERSION = "flower-v2";
 const CORE = ["./", "index.html", "manifest.webmanifest", "icons/icon-192.png", "icons/icon-512.png", "icons/apple-touch-icon.png", "icons/favicon-64.png"];
 
 self.addEventListener("install", e => {
